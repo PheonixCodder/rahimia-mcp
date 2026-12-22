@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+token
+cooldown.json
+.slot.json
+*.tmp

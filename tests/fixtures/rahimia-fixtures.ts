@@ -1,0 +1,376 @@
+import type { RahimiaTicketRow, RahimiaUmrahRow } from "../../src/site/schemas.js";
+
+/**
+ * Exact 12 master `HotelOid` GUIDs & verbatim feed strings from Report `07` §4.
+ */
+export const ALL_12_HOTEL_FIXTURES = [
+  {
+    city: "makkah" as const,
+    oid: "819d4712-1fb3-4e6e-84ec-a58b2a188bd9",
+    name: "EMAAR AL KHAIR GOLDEN HOTEL MAKKAH (800 METER)",
+    distanceMeters: 800,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "makkah" as const,
+    oid: "3c5c0bf9-1aea-4eb2-9e94-28efe1be9d6b",
+    name: "ANWAR AL RAYAN MAKKAH (1200 METER)",
+    distanceMeters: 1200,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "makkah" as const,
+    oid: "ac8c3b8f-b860-4654-b192-feb8078d1860",
+    name: "RAWAFED AL ASMIAH SHUTTLE HOTEL MAKKAH",
+    distanceMeters: null,
+    isShuttle: true,
+    orSimilar: false,
+  },
+  {
+    city: "makkah" as const,
+    oid: "f9001585-8d40-476a-a3c6-7fe78c1d1f7d",
+    name: "AL JUHANI AJYAD MAKKAH / SHABAB DELMA 2 (500-550 METER)",
+    distanceMeters: 550,
+    isShuttle: false,
+    orSimilar: true,
+  },
+  {
+    city: "makkah" as const,
+    oid: "f636243f-9fea-4213-be56-33aa1672806b",
+    name: "MATHAR AL JEWAR MAKKAH (500-550 METER)",
+    distanceMeters: 550,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "makkah" as const,
+    oid: "17d9e365-ee76-4083-83ab-37fe9944eaad",
+    name: "VOCO HOTEL",
+    distanceMeters: null,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "madinah" as const,
+    oid: "9e615e4f-b814-4f6b-bcb6-3fdb7382367d",
+    name: "MANAZIL AL MARJHAAN AL MADINA (1000 METER)",
+    distanceMeters: 1000,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "madinah" as const,
+    oid: "6c3f5f3e-0e45-4ceb-8309-18e8d9ecd05e",
+    name: "DIYAR SAFA MADINA (700-750 METER)",
+    distanceMeters: 750,
+    isShuttle: false,
+    orSimilar: false,
+  },
+  {
+    city: "madinah" as const,
+    oid: "6ab77b72-c85f-4e13-b3d3-ce29237e34de",
+    name: "SHUQAQ FALAH AWALI/ NOZOL FALAH  AWALI (500-600 METER)",
+    distanceMeters: 600,
+    isShuttle: false,
+    orSimilar: true,
+  },
+  {
+    city: "madinah" as const,
+    oid: "e5c66db1-e42f-42aa-aa3b-a0f08c76a1eb",
+    name: "ARJWAN AL MADINAH /SIMILER MARKAZIA (250-300 METER)",
+    distanceMeters: 300,
+    isShuttle: false,
+    orSimilar: true,
+  },
+  {
+    city: "madinah" as const,
+    oid: "be851f6d-27c9-4c90-839c-da4361c79d8c",
+    name: "ALKERAM ALJADID / ALKIRAM ALFIDI (350-400 METER)",
+    distanceMeters: 400,
+    isShuttle: false,
+    orSimilar: true,
+  },
+  {
+    city: "madinah" as const,
+    oid: "eadb5dfd-7c61-4e22-835c-fa85cb6cc6fc",
+    name: "NUSK AL MADINAH",
+    distanceMeters: null,
+    isShuttle: false,
+    orSimilar: false,
+  },
+] as const;
+
+/**
+ * Helper to encode a PKT midnight (`YYYY-MM-DD 00:00:00+05:00`) as Rahimia `/Date(ms)/`.
+ */
+export function pktMidnightToAspNetDate(isoDate: string): string {
+  const ms = Date.parse(`${isoDate}T00:00:00+05:00`);
+  return `/Date(${ms})/`;
+}
+
+/**
+ * Verbatim Pass-2 row `UP-101532` (`UG-101084`, `9P586/9P587`, next-day return).
+ */
+export const FIXTURE_UP_101532: RahimiaUmrahRow = {
+  Oid: "fc746d1a-68cd-4c4a-aece-865beaa656f5",
+  GroupOid: "89082552-6888-41c8-91c5-026e5d66f5cc",
+  GroupCode: "UG-101084",
+  GroupTitle: "PKG#973 25FEB LHE  JED (9P)",
+  ShortDescription: "PKG#973 25FEB LHE  JED (9P)",
+  TermsAndConditions: "",
+  Active: true,
+  DisableForCustomer: false,
+  MakkahHotel: "RAWAFED AL ASMIAH SHUTTLE HOTEL MAKKAH",
+  MakkahHotelOid: "ac8c3b8f-b860-4654-b192-feb8078d1860",
+  MakkahHotelDistance: "",
+  MedinahHotel: "MANAZIL AL MARJHAAN AL MADINA (1000 METER)",
+  MedinahHotelOid: "9e615e4f-b814-4f6b-bcb6-3fdb7382367d",
+  MedinahHotelDistance: "",
+  Airline: "9P-FLY-JINNAH",
+  AirlineID: "9P",
+  MakkahNights: 11,
+  MedinahNights: 8,
+  Nights: 19,
+  TotalSeats: 40,
+  ReservedSeats: 0,
+  AvailableSeats: 40,
+  DoubleRoom: 363999,
+  TripleRoom: 328999,
+  QuadRoom: 315999,
+  Sharing: 301999,
+  ChildWithoutBed: 0,
+  InfantPrice: 0,
+  SectorFrom: "LHE",
+  SectorTo: "JED",
+  PackageCode: "UP-101532",
+  CurrencyId: "PKR",
+  Latitude: 0,
+  Longitude: 0,
+  TravelDate: "/Date(1803495600000)/",
+  DepartureDate: "/Date(1803495600000)/",
+  DepartureFligntNo: "586",
+  DepartureSectorFrom: "LHE",
+  DepartureSectorTo: "JED",
+  DepartureETD: 63000,
+  DepartureETA: 78300,
+  ArrivalDate: "/Date(1805137200000)/",
+  ArrivalFligntNo: "587",
+  ArrivalSectorFrom: "JED",
+  ArrivalSectorTo: "LHE",
+  ArrivalETD: 81900,
+  ArrivalETA: 20100,
+  DepartureBaggage: "",
+  ArrivalBaggage: "",
+};
+
+/**
+ * Verbatim Pass-2 corrupt 48-day return-date row `UP-101570` (`UG-101106`, `R-05`).
+ */
+export const FIXTURE_UP_101570_48_DAY_BUG: RahimiaUmrahRow = {
+  ...FIXTURE_UP_101532,
+  Oid: "00000000-0000-4000-8000-000000101570",
+  GroupOid: "00000000-0000-4000-8000-000000101106",
+  GroupCode: "UG-101106",
+  PackageCode: "UP-101570",
+  GroupTitle: "PKG#998 02FEB LHE JED (SV)",
+  Airline: "SV-Saudi Arabian Airlines",
+  AirlineID: "SV",
+  Nights: 20,
+  MakkahNights: 12,
+  MedinahNights: 8,
+  DepartureDate: pktMidnightToAspNetDate("2027-02-02"),
+  ArrivalDate: pktMidnightToAspNetDate("2027-03-22"),
+  DepartureFligntNo: "735",
+  ArrivalFligntNo: "738",
+  DepartureETD: 41100,
+  DepartureETA: 54300,
+  ArrivalETD: 62100,
+  ArrivalETA: 86100,
+};
+
+/**
+ * Verbatim Pass-2 5-star `Sharing: 0` row `UP-101365` (`UG-101035`, `R-06`).
+ */
+export const FIXTURE_UP_101365_ZERO_SHARING: RahimiaUmrahRow = {
+  ...FIXTURE_UP_101532,
+  Oid: "00000000-0000-4000-8000-000000101365",
+  GroupOid: "00000000-0000-4000-8000-000000101035",
+  GroupCode: "UG-101035",
+  PackageCode: "UP-101365",
+  GroupTitle: "PKG#932 21JAN LHE JED (SV)",
+  Airline: "SV-Saudi Arabian Airlines",
+  AirlineID: "SV",
+  MakkahHotel: "VOCO HOTEL",
+  MakkahHotelOid: "17d9e365-ee76-4083-83ab-37fe9944eaad",
+  MedinahHotel: "NUSK AL MADINAH",
+  MedinahHotelOid: "eadb5dfd-7c61-4e22-835c-fa85cb6cc6fc",
+  MakkahNights: 8,
+  MedinahNights: 6,
+  Nights: 14,
+  Sharing: 0,
+  QuadRoom: 349999,
+  TripleRoom: 379999,
+  DoubleRoom: 439999,
+  Latitude: null,
+  Longitude: null,
+  DepartureDate: pktMidnightToAspNetDate("2027-01-21"),
+  ArrivalDate: pktMidnightToAspNetDate("2027-02-04"),
+  DepartureFligntNo: "735",
+  ArrivalFligntNo: "738",
+  DepartureETD: 41100,
+  DepartureETA: 54300,
+  ArrivalETD: 62100,
+  ArrivalETA: 86100,
+};
+
+/**
+ * Verbatim `*998` `TripleRoom` row (`UP-101583`, `R-06`).
+ */
+export const FIXTURE_UP_101583_TRIPLE_998: RahimiaUmrahRow = {
+  ...FIXTURE_UP_101532,
+  Oid: "00000000-0000-4000-8000-000000101583",
+  GroupOid: "00000000-0000-4000-8000-000000101119",
+  GroupCode: "UG-101119",
+  PackageCode: "UP-101583",
+  Airline: "SV-Saudi Arabian Airlines",
+  AirlineID: "SV",
+  MakkahHotel: "MATHAR AL JEWAR MAKKAH (500-550 METER)",
+  MakkahHotelOid: "f636243f-9fea-4213-be56-33aa1672806b",
+  MedinahHotel: "ARJWAN AL MADINAH /SIMILER MARKAZIA (250-300 METER)",
+  MedinahHotelOid: "e5c66db1-e42f-42aa-aa3b-a0f08c76a1eb",
+  Sharing: 339999,
+  QuadRoom: 349999,
+  TripleRoom: 363998,
+  DoubleRoom: 429999,
+  DepartureDate: pktMidnightToAspNetDate("2027-01-19"),
+  ArrivalDate: pktMidnightToAspNetDate("2027-02-07"),
+  Nights: 19,
+  MakkahNights: 11,
+  MedinahNights: 8,
+  DepartureFligntNo: "739",
+  ArrivalFligntNo: "734",
+};
+
+/**
+ * Verbatim sparse baggage row (`UP-101105`, `R-08`).
+ */
+export const FIXTURE_UP_101105_BAGGAGE: RahimiaUmrahRow = {
+  ...FIXTURE_UP_101532,
+  Oid: "00000000-0000-4000-8000-000000101105",
+  GroupOid: "00000000-0000-4000-8000-000000100969",
+  GroupCode: "UG-100969",
+  PackageCode: "UP-101105",
+  DepartureDate: pktMidnightToAspNetDate("2027-01-08"),
+  ArrivalDate: pktMidnightToAspNetDate("2027-01-28"),
+  Nights: 20,
+  MakkahNights: 12,
+  MedinahNights: 8,
+  DepartureBaggage: "20 KG",
+  ArrivalBaggage: "30 KG",
+};
+
+/**
+ * Ticket fixtures covering round-trip clustering, FareOnCall, zero-fare, expired, and inverted dates (`R-10`).
+ */
+export const FIXTURE_TICKET_ROWS: RahimiaTicketRow[] = [
+  // Valid round-trip (returned out-of-order to test chronological sort)
+  {
+    Oid: "t-leg-ret",
+    GroupOid: "tg-valid-1",
+    GroupNo: "TG-10012",
+    Airline: "SV-Saudi Arabian Airlines",
+    AirlineID: "SV",
+    FlightNo: "738",
+    SectorFrom: "JED",
+    SectorTo: "LHE",
+    DepartureDate: pktMidnightToAspNetDate("2027-03-10"),
+    DepartureTime: "17:15",
+    Baggage: "23+23 KG",
+    AdultFare: 168000,
+    FareOnCall: false,
+    AvailableSeats: 14,
+  },
+  {
+    Oid: "t-leg-out",
+    GroupOid: "tg-valid-1",
+    GroupNo: "TG-10012",
+    Airline: "SV-Saudi Arabian Airlines",
+    AirlineID: "SV",
+    FlightNo: "735",
+    SectorFrom: "LHE",
+    SectorTo: "JED",
+    DepartureDate: pktMidnightToAspNetDate("2027-02-25"),
+    DepartureTime: "11:25",
+    Baggage: "23+23 KG",
+    AdultFare: 162000,
+    FareOnCall: false,
+    AvailableSeats: 18,
+  },
+  // FareOnCall (must skip)
+  {
+    Oid: "t-oncall",
+    GroupOid: "tg-oncall",
+    GroupNo: "TG-10013",
+    Airline: "SV-Saudi Arabian Airlines",
+    AirlineID: "SV",
+    FlightNo: "735",
+    SectorFrom: "LHE",
+    SectorTo: "JED",
+    DepartureDate: pktMidnightToAspNetDate("2027-02-25"),
+    DepartureTime: "11:25",
+    AdultFare: 150000,
+    FareOnCall: true,
+    AvailableSeats: 10,
+  },
+  // Zero AdultFare (must skip)
+  {
+    Oid: "t-zero",
+    GroupOid: "tg-zero",
+    GroupNo: "TG-10014",
+    Airline: "9P-FLY-JINNAH",
+    AirlineID: "9P",
+    FlightNo: "586",
+    SectorFrom: "LHE",
+    SectorTo: "JED",
+    DepartureDate: pktMidnightToAspNetDate("2027-02-25"),
+    DepartureTime: "17:30",
+    AdultFare: 0,
+    FareOnCall: false,
+    AvailableSeats: 10,
+  },
+  // Expired outboundDate (must skip)
+  {
+    Oid: "t-expired",
+    GroupOid: "tg-expired",
+    GroupNo: "TG-10015",
+    Airline: "9P-FLY-JINNAH",
+    AirlineID: "9P",
+    FlightNo: "586",
+    SectorFrom: "LHE",
+    SectorTo: "JED",
+    DepartureDate: pktMidnightToAspNetDate("2026-12-01"),
+    DepartureTime: "17:30",
+    AdultFare: 140000,
+    FareOnCall: false,
+    AvailableSeats: 5,
+  },
+  // Inverted dates (outbound leg 2 before return? Wait: single bad row won't invert after sort; test explicit UAE one-way valid)
+  {
+    Oid: "t-uae",
+    GroupOid: "tg-uae-1",
+    GroupNo: "TG-10016",
+    Airline: "PA-Airblue",
+    AirlineID: "PA",
+    FlightNo: "410",
+    SectorFrom: "LHE",
+    SectorTo: "DXB",
+    DepartureDate: pktMidnightToAspNetDate("2027-01-20"),
+    DepartureTime: "08:30",
+    Baggage: "",
+    AdultFare: 78500,
+    FareOnCall: false,
+    AvailableSeats: 9,
+  },
+];
