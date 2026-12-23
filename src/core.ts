@@ -8,6 +8,8 @@ import { RoomTypeSchema, lowestPositiveTierPrice } from "./domain/pricing.js";
 import {
   buildRahimiaVendorSyncV2,
   pushAlRamlahVendorSync,
+  type AlRamlahVendorSyncAuthHealthV2_1,
+  type AlRamlahVendorSyncDiscountCanaryV2_1,
   type AlRamlahVendorSyncPackageV2,
   type AlRamlahVendorSyncPayloadV2,
   type AlRamlahVendorSyncTicketV2,
@@ -194,16 +196,52 @@ export class LocalCore implements Core {
     const todayPkt = options?.departureDateFrom?.trim() || todayPktIsoDate();
     const umrahRows = await this.client.fetchUmrahRows();
     const extraWarnings: string[] = [];
+    let discountCanary: AlRamlahVendorSyncDiscountCanaryV2_1 = {
+      checked: false,
+      checkedAtIso: null,
+      discountGroupId: null,
+      expectedPackageDiscountPkr: 0,
+      observedPackageDiscountPkr: null,
+      expectedTicketDiscountPkr: null,
+      observedTicketDiscountPkr: null,
+      observedRoePkrPerSar: null,
+      drifted: false,
+      note: options?.skipDiscountCanary
+        ? "Discount canary skipped by caller."
+        : null,
+    };
 
     // R-07: Spot-check GET /UMR/GetTotalDiscount/ on 1 live package per sync cycle
     if (!options?.skipDiscountCanary && umrahRows[0]) {
       const sample = umrahRows.find((r) => r.Active && !r.DisableForCustomer) ?? umrahRows[0];
+      const checkedAtIso = new Date().toISOString();
       try {
         const discount = await this.client.fetchDiscountCanary(
           sample.GroupOid,
           sample.PackageCode,
         );
-        if (discount.totalDiscount > 0) {
+        const drifted = discount.totalDiscount > 0;
+        discountCanary = {
+          checked: true,
+          checkedAtIso,
+          discountGroupId: sample.GroupOid.trim().slice(0, 160),
+          expectedPackageDiscountPkr: 0,
+          observedPackageDiscountPkr: discount.totalDiscount,
+          expectedTicketDiscountPkr: null,
+          observedTicketDiscountPkr: null,
+          observedRoePkrPerSar: null,
+          drifted,
+          note: drifted
+            ? `GetTotalDiscount returned totalDiscount=${discount.totalDiscount} PKR on ${sample.PackageCode}.`.slice(
+                0,
+                300,
+              )
+            : `GetTotalDiscount verified 0 PKR discount on ${sample.PackageCode}.`.slice(
+                0,
+                300,
+              ),
+        };
+        if (drifted) {
           extraWarnings.push(
             `Discount canary alert on ${sample.PackageCode}: GetTotalDiscount returned totalDiscount=${discount.totalDiscount} PKR (commissionDeductionPkr is locked at 0; Super Admin review required).`,
           );
@@ -211,8 +249,24 @@ export class LocalCore implements Core {
       } catch (err: unknown) {
         if (err instanceof RahimiaCooldownError) throw err;
         const msg = err instanceof Error ? err.message : String(err);
+        const scrubbed = scrubRahimiaSecrets(msg);
+        discountCanary = {
+          checked: false,
+          checkedAtIso,
+          discountGroupId: sample.GroupOid.trim().slice(0, 160),
+          expectedPackageDiscountPkr: 0,
+          observedPackageDiscountPkr: null,
+          expectedTicketDiscountPkr: null,
+          observedTicketDiscountPkr: null,
+          observedRoePkrPerSar: null,
+          drifted: false,
+          note: `Discount canary probe failed on ${sample.PackageCode}: ${scrubbed}`.slice(
+            0,
+            300,
+          ),
+        };
         extraWarnings.push(
-          `Discount canary probe failed on ${sample.PackageCode}: ${scrubRahimiaSecrets(msg)}`,
+          `Discount canary probe failed on ${sample.PackageCode}: ${scrubbed}`,
         );
       }
     }
@@ -222,12 +276,25 @@ export class LocalCore implements Core {
         ? await this.client.fetchTicketRows()
         : [];
 
+    const cooldown = readRahimiaCooldownState(this.pacing);
+    const authHealth: AlRamlahVendorSyncAuthHealthV2_1 = {
+      authenticated: this.client.getSessionState().authenticated,
+      authMode: "session_cookie",
+      sessionExpiresAtIso: null,
+      requiresOperatorLogin: false,
+      cooldownActive: cooldown !== null,
+      cooldownUntilIso: cooldown?.cooldownUntilIso ?? null,
+      reason: cooldown?.reason ?? null,
+    };
+
     return buildRahimiaVendorSyncV2({
       umrahRows,
       ticketRows,
       todayPkt,
       extraWarnings,
       includeCalculatorCatalog: options?.includeCalculatorCatalog === true,
+      authHealth,
+      discountCanary,
     });
   }
 

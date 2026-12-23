@@ -306,7 +306,7 @@ describe("Coordinator strict lock, x-rahimia-token auth, exportAlramlah RPC & SI
     };
     expect(body.packageCount).toBe(1);
     expect(body.payload.vendor).toBe("rahimia");
-    expect(body.payload.schemaVersion).toBe("al-ramlah-vendor-sync/v2");
+    expect(body.payload.schemaVersion).toBe("al-ramlah-vendor-sync/v2.1");
 
     // Second instance attaches as client
     const second = await startCoordinatorServer(core, {

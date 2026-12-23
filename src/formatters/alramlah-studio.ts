@@ -16,6 +16,8 @@ import {
 } from "../platform.js";
 import type { RahimiaTicketRow, RahimiaUmrahRow } from "../site/schemas.js";
 
+export const ALRAMLAH_VENDOR_SYNC_SCHEMA_VERSION =
+  "al-ramlah-vendor-sync/v2.1" as const;
 export const MIN_TOKEN_LENGTH = 24;
 export const MAX_WARNINGS = 50;
 export const MAX_WARNING_LENGTH = 300;
@@ -41,6 +43,17 @@ const nullableAirlineCodeSchema = z
     "Airline code must be 2–3 alphanumeric IATA/ICAO characters",
   );
 
+const iata3Schema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, "Must be a 3-letter uppercase IATA airport code");
+
+const hhMmTimeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{2}:\d{2}$/, "Format: HH:MM");
+
 const nullableNonNegativeNetPkrSchema = z
   .number()
   .finite()
@@ -48,15 +61,133 @@ const nullableNonNegativeNetPkrSchema = z
   .max(500_000_000)
   .nullable();
 
+const nullablePositiveSarSchema = z
+  .number()
+  .finite()
+  .positive()
+  .max(50_000_000)
+  .nullable();
+
+export const CitySequenceV2_1Schema = z.enum([
+  "makkah_madinah",
+  "madinah_makkah",
+  "makkah_madinah_makkah",
+  "madinah_makkah_madinah",
+  "makkah_only",
+  "madinah_only",
+]);
+
+export const AlRamlahVendorSyncAuthHealthV2_1Schema = z.object({
+  authenticated: z.boolean(),
+  authMode: z.enum([
+    "none",
+    "session_cookie",
+    "bearer_jwt",
+    "totp_seed",
+    "totp_manual_24h",
+    "cdp_session",
+  ]),
+  sessionExpiresAtIso: z.string().trim().min(1).nullable(),
+  requiresOperatorLogin: z.boolean(),
+  cooldownActive: z.boolean(),
+  cooldownUntilIso: z.string().trim().min(1).nullable(),
+  reason: z.string().trim().max(300).nullable(),
+});
+
+export const AlRamlahVendorSyncPricingModelV2_1Schema = z.object({
+  priceBasis: z.enum(["b2b_net", "commission_gross", "public_retail"]),
+  supportsCommissionDeduction: z.boolean(),
+  commissionAppliedPkr: z.number().finite().min(0).max(500_000),
+  portalMarkupDetectedPkr: z.number().finite().nullable(),
+  portalMarkupStrippedPkr: z.number().finite().nullable(),
+  preDeductedDiscountPkr: z.number().finite().nullable(),
+});
+
+export const AlRamlahVendorSyncFulfillmentPolicyV2_1Schema = z.object({
+  supplierTier: z.enum(["direct", "consolidator", "reseller"]),
+  seatFulfillmentMode: z.enum(["held_allotment", "prepaid_unheld", "on_request"]),
+  holdTtlMinutes: z.number().int().min(0).max(43_200).nullable(),
+  bankSettlementReady: z.boolean(),
+  warnings: z.array(z.string().trim().min(1).max(300)).max(50),
+});
+
+export const AlRamlahVendorSyncDiscountCanaryV2_1Schema = z.object({
+  checked: z.boolean(),
+  checkedAtIso: z.string().trim().min(1).nullable(),
+  discountGroupId: z.string().trim().max(160).nullable(),
+  expectedPackageDiscountPkr: z.number().finite().nullable(),
+  observedPackageDiscountPkr: z.number().finite().nullable(),
+  expectedTicketDiscountPkr: z.number().finite().nullable(),
+  observedTicketDiscountPkr: z.number().finite().nullable(),
+  observedRoePkrPerSar: z.number().finite().positive().nullable(),
+  drifted: z.boolean(),
+  note: z.string().trim().max(300).nullable(),
+});
+
+export const AlRamlahVendorSyncFlightSegmentV2_1Schema = z.object({
+  leg: z.number().int().min(1).max(6),
+  carrierIata: nullableAirlineCodeSchema,
+  flightNumber: z.string().trim().min(1).max(32),
+  originCode: iata3Schema,
+  destinationCode: iata3Schema,
+  departureDate: isoCalendarDateSchema,
+  departureTime: hhMmTimeSchema.nullable(),
+  arrivalDate: isoCalendarDateSchema.nullable(),
+  arrivalTime: hhMmTimeSchema.nullable(),
+  arrivesNextDay: z.boolean(),
+  equipment: z.string().trim().max(64).nullable(),
+});
+
+export const AlRamlahVendorSyncRoomOccupancyRulesV2_1Schema = z.object({
+  doubleMultiple: z.number().int().min(1).max(10).optional(),
+  tripleMultiple: z.number().int().min(1).max(10).optional(),
+  quadMultiple: z.number().int().min(1).max(10).optional(),
+  quintMultiple: z.number().int().min(1).max(10).optional(),
+});
+
+export const AlRamlahVendorSyncQuarantinedItemV2_1Schema = z.object({
+  itemKind: z.enum(["umrah_package", "group_ticket", "catalog_rate"]),
+  vendorExternalRef: z.string().trim().min(1).max(160),
+  reason: z.string().trim().min(1).max(300),
+});
+
+export const AlRamlahVendorSyncReconciliationV2_1Schema = z.object({
+  activePackageRefs: z
+    .array(z.string().trim().min(1).max(160))
+    .max(10_000)
+    .optional(),
+  activeTicketRefs: z
+    .array(z.string().trim().min(1).max(160))
+    .max(20_000)
+    .optional(),
+  scopeComplete: z.boolean().optional(),
+  reconcileWithFlight: z.boolean().optional(),
+  reconcileLandOnly: z.boolean().optional(),
+  reconcileTickets: z.boolean().optional(),
+  pagination: z
+    .object({
+      page: z.number().int().min(1),
+      pageSize: z.number().int().min(1),
+      totalPages: z.number().int().min(0).nullable(),
+      paginationReliable: z.boolean(),
+      total: z.number().int().min(0).nullable(),
+    })
+    .optional(),
+});
+
 export const AlRamlahVendorSyncStayLegV2Schema = z.object({
   leg: z.number().int().min(1).max(10),
   city: z.enum(["makkah", "madinah"]),
   hotelName: z.string().trim().min(1).max(MAX_SYNC_HOTEL_NAME_LENGTH),
+  vendorHotelRef: z.string().trim().max(160).nullable().optional(),
   stars: z.number().finite().min(0).max(7).nullable().optional(),
   distanceMeters: z.number().int().min(0).max(50_000).nullable().optional(),
   isShuttle: z.boolean().optional(),
   orSimilar: z.boolean().optional(),
   nights: z.number().int().min(0).max(90),
+  checkInDate: isoCalendarDateSchema.nullable().optional(),
+  checkOutDate: isoCalendarDateSchema.nullable().optional(),
+  mealPlan: z.string().trim().max(64).nullable().optional(),
 });
 
 export const AlRamlahVendorSyncHotelV2Schema = z.object({
@@ -80,6 +211,8 @@ export const AlRamlahVendorSyncHotelOptionV2Schema = z.object({
   makkahHotel: AlRamlahVendorSyncHotelV2Schema,
   madinahHotel: AlRamlahVendorSyncHotelV2Schema.nullable(),
   stays: z.array(AlRamlahVendorSyncStayLegV2Schema).max(10).optional(),
+  hotelMealPlan: z.string().trim().max(64).nullable().optional(),
+  upstreamRefs: z.record(z.string(), z.string()).optional(),
   trueNetPkr: z.object({
     sharing: nullableNonNegativeNetPkrSchema,
     quint: nullableNonNegativeNetPkrSchema,
@@ -100,6 +233,9 @@ export const AlRamlahVendorSyncOutboundFlightV2Schema = z.object({
   baggage: z.string().trim().max(160).nullable(),
   mealIncluded: z.boolean().nullable(),
   isDirect: z.boolean(),
+  stops: z.number().int().min(0).max(3).optional(),
+  viaAirportCode: iata3Schema.nullable().optional(),
+  segments: z.array(AlRamlahVendorSyncFlightSegmentV2_1Schema).max(6).optional(),
 });
 
 export const AlRamlahVendorSyncReturnFlightV2Schema = z.object({
@@ -109,6 +245,7 @@ export const AlRamlahVendorSyncReturnFlightV2Schema = z.object({
   arrivalTime: z.string().trim().max(32).nullable(),
   arrivesNextDay: z.boolean().optional(),
   baggage: z.string().trim().max(160).nullable(),
+  segments: z.array(AlRamlahVendorSyncFlightSegmentV2_1Schema).max(6).optional(),
 });
 
 export const AlRamlahVendorSyncPackageV2Schema = z
@@ -117,8 +254,10 @@ export const AlRamlahVendorSyncPackageV2Schema = z
     flightGroupKey: z.string().trim().min(1).max(160),
     upstreamSource: z.string().trim().max(64).nullable().optional().default(null),
     packageMode: z.enum(["with_flight", "land_only"]),
+    isLandOnly: z.boolean().optional(),
+    citySequence: CitySequenceV2_1Schema.optional(),
     title: z.string().trim().min(1).max(240),
-    durationDays: z.number().int().min(0).max(120),
+    durationDays: z.number().int().min(1).max(120),
     makkahNights: z.number().int().min(0).max(90),
     madinahNights: z.number().int().min(0).max(90),
     gatewayCode: z.string().trim().min(2).max(8).toUpperCase(),
@@ -130,13 +269,18 @@ export const AlRamlahVendorSyncPackageV2Schema = z
     outboundFlight: AlRamlahVendorSyncOutboundFlightV2Schema.nullable(),
     returnFlight: AlRamlahVendorSyncReturnFlightV2Schema.nullable(),
     seatsAvailable: z.number().int().min(0).max(2000),
+    seatsPlus: z.boolean().optional(),
+    seatsEstimated: z.boolean().optional(),
     makkahHotel: AlRamlahVendorSyncHotelV2Schema,
     madinahHotel: AlRamlahVendorSyncHotelV2Schema.nullable(),
     stays: z.array(AlRamlahVendorSyncStayLegV2Schema).max(10).optional(),
+    roomOccupancyRules: AlRamlahVendorSyncRoomOccupancyRulesV2_1Schema.optional(),
+    hotelMealPlan: z.string().trim().max(64).nullable().optional(),
     includesVisa: z.boolean(),
     includesTransport: z.boolean(),
     includesZiyarat: z.boolean(),
     giftedInclusions: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+    upstreamRefs: z.record(z.string(), z.string()).optional(),
     trueNetPkr: z.object({
       sharing: nullableNonNegativeNetPkrSchema,
       quint: nullableNonNegativeNetPkrSchema,
@@ -185,12 +329,34 @@ export const AlRamlahVendorSyncTicketV2Schema = z
     outboundFlightNumber: z.string().trim().min(1).max(32),
     outboundDate: isoCalendarDateSchema,
     outboundTime: z.string().trim().max(16).nullable(),
+    outboundArrivesNextDay: z.boolean().optional(),
     returnFlightNumber: z.string().trim().max(32).nullable(),
     returnDate: isoCalendarDateSchema.nullable(),
     returnTime: z.string().trim().max(16).nullable(),
+    returnArrivesNextDay: z.boolean().optional(),
+    isDirect: z.boolean().optional(),
+    stops: z.number().int().min(0).max(3).optional(),
+    viaAirportCode: iata3Schema.nullable().optional(),
+    outboundSegments: z
+      .array(AlRamlahVendorSyncFlightSegmentV2_1Schema)
+      .max(6)
+      .optional(),
+    returnSegments: z
+      .array(AlRamlahVendorSyncFlightSegmentV2_1Schema)
+      .max(6)
+      .optional(),
     baggage: z.string().trim().max(160).nullable(),
-    mealIncluded: z.boolean(),
+    outboundBaggageKg: z.number().int().min(0).max(200).nullable().optional(),
+    returnBaggageKg: z.number().int().min(0).max(200).nullable().optional(),
+    mealIncluded: z.boolean().nullable(),
     seatsAvailable: z.number().int().min(0).max(2000),
+    seatsPlus: z.boolean().optional(),
+    seatsEstimated: z.boolean().optional(),
+    adultOnly: z.boolean().optional(),
+    allowsChildren: z.boolean().optional(),
+    allowsInfants: z.boolean().optional(),
+    infantPolicy: z.enum(["priced", "on_call", "not_allowed"]).optional(),
+    upstreamRefs: z.record(z.string(), z.string()).optional(),
     trueNetPkr: z.object({
       adult: z.number().finite().positive().max(500_000_000),
       child: nullableNonNegativeNetPkrSchema,
@@ -232,9 +398,61 @@ export const AlRamlahVendorSyncCalculatorCatalogV2Schema = z.object({
         images: z.array(z.string().trim().min(1).max(2048)).max(20).optional(),
         sharingNetNightlyPkr: nullableNonNegativeNetPkrSchema.optional(),
         privateRoomNetNightlyPkr: nullableNonNegativeNetPkrSchema.optional(),
+        currency: z.enum(["PKR", "SAR"]).optional(),
+        roePkrPerSar: z.number().finite().positive().nullable().optional(),
+        validFrom: isoCalendarDateSchema.nullable().optional(),
+        validUntil: isoCalendarDateSchema.nullable().optional(),
+        mealPlan: z.string().trim().max(64).nullable().optional(),
+        nightlyRatesSar: z
+          .object({
+            sharing: nullablePositiveSarSchema.optional(),
+            quint: nullablePositiveSarSchema.optional(),
+            quad: nullablePositiveSarSchema.optional(),
+            triple: nullablePositiveSarSchema.optional(),
+            double: nullablePositiveSarSchema.optional(),
+            room: nullablePositiveSarSchema.optional(),
+            hexa: nullablePositiveSarSchema.optional(),
+          })
+          .optional(),
       }),
     )
     .max(1000)
+    .optional(),
+  visas: z
+    .array(
+      z.object({
+        vendorVisaRef: z.string().trim().min(1).max(160),
+        title: z.string().trim().min(1).max(200),
+        includesTransport: z.boolean(),
+        adultNetPkr: z.number().finite().positive().max(500_000_000),
+        childNetPkr: nullableNonNegativeNetPkrSchema,
+        infantNetPkr: nullableNonNegativeNetPkrSchema,
+        currency: z.enum(["PKR", "SAR"]).optional(),
+        roePkrPerSar: z.number().finite().positive().nullable().optional(),
+        validFrom: isoCalendarDateSchema.nullable().optional(),
+        validUntil: isoCalendarDateSchema.nullable().optional(),
+        adultNetSar: nullablePositiveSarSchema.optional(),
+        childNetSar: nullablePositiveSarSchema.optional(),
+        infantNetSar: nullablePositiveSarSchema.optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  transports: z
+    .array(
+      z.object({
+        vendorTransportRef: z.string().trim().min(1).max(160),
+        vehicle: z.string().trim().min(1).max(160),
+        route: z.string().trim().min(1).max(240),
+        netPkr: z.number().finite().positive().max(500_000_000),
+        currency: z.enum(["PKR", "SAR"]).optional(),
+        roePkrPerSar: z.number().finite().positive().nullable().optional(),
+        validFrom: isoCalendarDateSchema.nullable().optional(),
+        validUntil: isoCalendarDateSchema.nullable().optional(),
+        netSar: nullablePositiveSarSchema.optional(),
+      }),
+    )
+    .max(500)
     .optional(),
 });
 
@@ -249,16 +467,45 @@ export const AlRamlahVendorSyncPortalMetaV2Schema = z.object({
   warnings: z.array(z.string().max(MAX_WARNING_LENGTH)).max(MAX_WARNINGS).optional(),
 });
 
-export const AlRamlahVendorSyncPayloadV2Schema = z.object({
-  schemaVersion: z.literal("al-ramlah-vendor-sync/v2"),
+export const AlRamlahVendorSyncPayloadV2_1Schema = z.object({
+  schemaVersion: z.literal(ALRAMLAH_VENDOR_SYNC_SCHEMA_VERSION),
   vendor: z.literal("rahimia"),
   exportedAtIso: z.string().trim().min(1),
+  authHealth: AlRamlahVendorSyncAuthHealthV2_1Schema.optional(),
+  pricingModel: AlRamlahVendorSyncPricingModelV2_1Schema.optional(),
+  fulfillmentPolicy: AlRamlahVendorSyncFulfillmentPolicyV2_1Schema.optional(),
+  discountCanary: AlRamlahVendorSyncDiscountCanaryV2_1Schema.optional(),
   portalMeta: AlRamlahVendorSyncPortalMetaV2Schema.optional(),
   packages: z.array(AlRamlahVendorSyncPackageV2Schema).max(5000).default([]),
   tickets: z.array(AlRamlahVendorSyncTicketV2Schema).max(5000).default([]),
   calculatorCatalog: AlRamlahVendorSyncCalculatorCatalogV2Schema.optional(),
+  reconciliation: AlRamlahVendorSyncReconciliationV2_1Schema.optional(),
+  churnedExternalIds: z.array(z.string().trim().min(1).max(160)).max(5000).optional(),
+  failedIds: z.array(z.string().trim().min(1).max(160)).max(5000).optional(),
+  quarantineWarnings: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
+  quarantinedItems: z.array(AlRamlahVendorSyncQuarantinedItemV2_1Schema).max(200).optional(),
 });
 
+export const AlRamlahVendorSyncPayloadV2Schema = AlRamlahVendorSyncPayloadV2_1Schema;
+
+export type AlRamlahVendorSyncAuthHealthV2_1 = z.infer<
+  typeof AlRamlahVendorSyncAuthHealthV2_1Schema
+>;
+export type AlRamlahVendorSyncPricingModelV2_1 = z.infer<
+  typeof AlRamlahVendorSyncPricingModelV2_1Schema
+>;
+export type AlRamlahVendorSyncFulfillmentPolicyV2_1 = z.infer<
+  typeof AlRamlahVendorSyncFulfillmentPolicyV2_1Schema
+>;
+export type AlRamlahVendorSyncDiscountCanaryV2_1 = z.infer<
+  typeof AlRamlahVendorSyncDiscountCanaryV2_1Schema
+>;
+export type AlRamlahVendorSyncFlightSegmentV2_1 = z.infer<
+  typeof AlRamlahVendorSyncFlightSegmentV2_1Schema
+>;
+export type AlRamlahVendorSyncReconciliationV2_1 = z.infer<
+  typeof AlRamlahVendorSyncReconciliationV2_1Schema
+>;
 export type AlRamlahVendorSyncStayLegV2 = z.infer<
   typeof AlRamlahVendorSyncStayLegV2Schema
 >;
@@ -274,9 +521,10 @@ export type AlRamlahVendorSyncPackageV2 = z.infer<
 export type AlRamlahVendorSyncTicketV2 = z.infer<
   typeof AlRamlahVendorSyncTicketV2Schema
 >;
-export type AlRamlahVendorSyncPayloadV2 = z.infer<
-  typeof AlRamlahVendorSyncPayloadV2Schema
+export type AlRamlahVendorSyncPayloadV2_1 = z.infer<
+  typeof AlRamlahVendorSyncPayloadV2_1Schema
 >;
+export type AlRamlahVendorSyncPayloadV2 = AlRamlahVendorSyncPayloadV2_1;
 
 export interface QuarantinedRahimiaRow {
   packageCode: string;
@@ -418,6 +666,7 @@ function buildStayLegs(
       leg: 1,
       city: "makkah",
       hotelName: makkahHotel.name,
+      vendorHotelRef: makkahHotel.vendorHotelRef ?? null,
       stars: makkahHotel.stars,
       distanceMeters: makkahHotel.distanceMeters,
       isShuttle: makkahHotel.isShuttle,
@@ -430,6 +679,7 @@ function buildStayLegs(
       leg: 2,
       city: "madinah",
       hotelName: madinahHotel.name,
+      vendorHotelRef: madinahHotel.vendorHotelRef ?? null,
       stars: madinahHotel.stars,
       distanceMeters: madinahHotel.distanceMeters,
       isShuttle: madinahHotel.isShuttle,
@@ -438,6 +688,49 @@ function buildStayLegs(
     });
   }
   return legs;
+}
+
+function buildDirectSegmentIfValid(params: {
+  carrierIata: string | null;
+  flightNumber: string;
+  originCode: string;
+  destinationCode: string;
+  departureDate: string;
+  departureTime: string | null;
+  arrivalDate: string | null;
+  arrivalTime: string | null;
+  arrivesNextDay: boolean;
+}): AlRamlahVendorSyncFlightSegmentV2_1[] | undefined {
+  if (
+    !/^[A-Z]{3}$/.test(params.originCode) ||
+    !/^[A-Z]{3}$/.test(params.destinationCode)
+  ) {
+    return undefined;
+  }
+  return [
+    {
+      leg: 1,
+      carrierIata: params.carrierIata,
+      flightNumber: params.flightNumber,
+      originCode: params.originCode,
+      destinationCode: params.destinationCode,
+      departureDate: params.departureDate,
+      departureTime:
+        params.departureTime && /^\d{2}:\d{2}$/.test(params.departureTime)
+          ? params.departureTime
+          : null,
+      arrivalDate:
+        params.arrivalDate && isValidIsoCalendarDate(params.arrivalDate)
+          ? params.arrivalDate
+          : null,
+      arrivalTime:
+        params.arrivalTime && /^\d{2}:\d{2}$/.test(params.arrivalTime)
+          ? params.arrivalTime
+          : null,
+      arrivesNextDay: params.arrivesNextDay,
+      equipment: null,
+    },
+  ];
 }
 
 function compareHotelOptions(
@@ -586,6 +879,65 @@ function mapRahimiaTickets(
       ...sorted.map((entry) => Math.max(0, Math.round(entry.leg.AvailableSeats ?? 0))),
     );
 
+    const outArrSec = parseRahimiaTimeToSeconds(outbound.leg.ArrivalTime);
+    const outArrivesNextDay =
+      outbound.depSec !== null && outArrSec !== null && outArrSec < outbound.depSec;
+    const outTimeStr = formatSecondsToHhMm(outbound.depSec);
+    const outArrTimeStr = formatSecondsToHhMm(outArrSec);
+    const outArrDateIso = parseAspNetDateToPktIso(outbound.leg.ArrivalDate);
+
+    const retArrSec = ret ? parseRahimiaTimeToSeconds(ret.leg.ArrivalTime) : null;
+    const retArrivesNextDay =
+      ret !== undefined &&
+      ret.depSec !== null &&
+      retArrSec !== null &&
+      retArrSec < ret.depSec;
+    const retTimeStr = ret ? formatSecondsToHhMm(ret.depSec) : null;
+    const retArrTimeStr = ret ? formatSecondsToHhMm(retArrSec) : null;
+    const retArrDateIso = ret ? parseAspNetDateToPktIso(ret.leg.ArrivalDate) : null;
+    const retOrigCode = ret
+      ? normalizeAirportCode(ret.leg.SectorFrom, destinationCode)
+      : destinationCode;
+
+    const outboundSegments = buildDirectSegmentIfValid({
+      carrierIata: airlineIataCode,
+      flightNumber: outboundFlightNumber,
+      originCode,
+      destinationCode,
+      departureDate: outbound.depIso,
+      departureTime: outTimeStr,
+      arrivalDate: outArrDateIso,
+      arrivalTime: outArrTimeStr,
+      arrivesNextDay: outArrivesNextDay,
+    });
+    const returnSegments =
+      ret && ret.depIso && returnFlightNumber
+        ? buildDirectSegmentIfValid({
+            carrierIata: airlineIataCode,
+            flightNumber: returnFlightNumber,
+            originCode: retOrigCode,
+            destinationCode: retDestCode,
+            departureDate: ret.depIso,
+            departureTime: retTimeStr,
+            arrivalDate: retArrDateIso,
+            arrivalTime: retArrTimeStr,
+            arrivesNextDay: retArrivesNextDay,
+          })
+        : undefined;
+
+    const ticketUpstreamRefs: Record<string, string> = {
+      ...(outbound.leg.GroupOid?.trim()
+        ? { GroupOid: outbound.leg.GroupOid.trim() }
+        : {}),
+      ...(outbound.leg.GroupNo?.trim()
+        ? { GroupNo: outbound.leg.GroupNo.trim() }
+        : {}),
+      ...(outbound.leg.PackageCode?.trim()
+        ? { PackageCode: outbound.leg.PackageCode.trim() }
+        : {}),
+      ...(outbound.leg.Oid?.trim() ? { PackageOid: outbound.leg.Oid.trim() } : {}),
+    };
+
     const candidate: AlRamlahVendorSyncTicketV2 = {
       vendorExternalRef: `rahimia-ticket:${refId}`.slice(0, 160),
       upstreamSource: "rahimia-crm",
@@ -598,13 +950,26 @@ function mapRahimiaTickets(
       airlineIataCode,
       outboundFlightNumber,
       outboundDate: outbound.depIso,
-      outboundTime: formatSecondsToHhMm(outbound.depSec),
+      outboundTime: outTimeStr,
+      outboundArrivesNextDay: outArrivesNextDay,
       returnFlightNumber,
       returnDate: ret?.depIso ?? null,
-      returnTime: ret ? formatSecondsToHhMm(ret.depSec) : null,
+      returnTime: retTimeStr,
+      ...(isRoundTrip ? { returnArrivesNextDay: retArrivesNextDay } : {}),
+      isDirect: true,
+      stops: 0,
+      viaAirportCode: null,
+      ...(outboundSegments ? { outboundSegments } : {}),
+      ...(returnSegments ? { returnSegments } : {}),
       baggage: normalizeSparseBaggage(outbound.leg.Baggage),
-      mealIncluded: false,
+      mealIncluded: null,
       seatsAvailable: Math.min(2000, Math.max(0, minSeats)),
+      allowsChildren: true,
+      allowsInfants: true,
+      infantPolicy: "on_call",
+      ...(Object.keys(ticketUpstreamRefs).length > 0
+        ? { upstreamRefs: ticketUpstreamRefs }
+        : {}),
       trueNetPkr: {
         adult: Math.round(avgFare),
         child: null,
@@ -628,10 +993,17 @@ export interface BuildRahimiaVendorSyncV2Input {
   exportedAtIso?: string;
   extraWarnings?: readonly string[];
   includeCalculatorCatalog?: boolean;
+  authHealth?: AlRamlahVendorSyncAuthHealthV2_1;
+  pricingModel?: AlRamlahVendorSyncPricingModelV2_1;
+  fulfillmentPolicy?: AlRamlahVendorSyncFulfillmentPolicyV2_1;
+  discountCanary?: AlRamlahVendorSyncDiscountCanaryV2_1;
+  reconciliation?: AlRamlahVendorSyncReconciliationV2_1;
+  churnedExternalIds?: string[];
+  failedIds?: string[];
 }
 
 /**
- * Transforms Rahimia CRM DTO rows into a Zod-validated `al-ramlah-vendor-sync/v2` payload
+ * Transforms Rahimia CRM DTO rows into a Zod-validated `al-ramlah-vendor-sync/v2.1` payload
  * enforcing all mandatory rules `R-03`..`R-10`.
  */
 export function buildRahimiaVendorSyncV2(
@@ -842,7 +1214,10 @@ export function buildRahimiaVendorSyncV2(
         0,
         160,
       );
-    const durationDays = computeInclusiveDurationDays(depIso, retIso, row.Nights);
+    const durationDays = Math.min(
+      120,
+      Math.max(1, computeInclusiveDurationDays(depIso, retIso, row.Nights)),
+    );
     const makkahNights = Math.max(0, Math.min(90, Math.round(row.MakkahNights)));
     const madinahNights = Math.max(0, Math.min(90, Math.round(row.MedinahNights)));
     const stays = buildStayLegs(
@@ -851,6 +1226,44 @@ export function buildRahimiaVendorSyncV2(
       madinahHotel,
       madinahNights,
     );
+    const citySequence: z.infer<typeof CitySequenceV2_1Schema> = madinahHotel
+      ? arrivalAirportCode === "MED"
+        ? "madinah_makkah"
+        : "makkah_madinah"
+      : "makkah_only";
+    const rowUpstreamRefs: Record<string, string> = {
+      GroupOid: row.GroupOid.trim(),
+      ...(row.Oid?.trim() ? { PackageOid: row.Oid.trim() } : {}),
+      GroupCode: row.GroupCode.trim(),
+      PackageCode: row.PackageCode.trim(),
+    };
+    const outDepTime = formatSecondsToHhMm(depEtdSec);
+    const outArrTime = formatSecondsToHhMm(depEtaSec);
+    const retDepTime = formatSecondsToHhMm(retEtdSec);
+    const retArrTime = formatSecondsToHhMm(retEtaSec);
+    const outboundSegments = buildDirectSegmentIfValid({
+      carrierIata: airlineIataCode,
+      flightNumber: outFlightNo,
+      originCode: gatewayCode,
+      destinationCode: arrivalAirportCode,
+      departureDate: depIso,
+      departureTime: outDepTime,
+      arrivalDate: null,
+      arrivalTime: outArrTime,
+      arrivesNextDay: outArrivesNextDay,
+    });
+    const returnSegments = buildDirectSegmentIfValid({
+      carrierIata: airlineIataCode,
+      flightNumber: retFlightNo,
+      originCode: returnOriginCode,
+      destinationCode: returnDestCode,
+      departureDate: retIso,
+      departureTime: retDepTime,
+      arrivalDate: null,
+      arrivalTime: retArrTime,
+      arrivesNextDay: retArrivesNextDay,
+    });
+
     const optionRef = `rahimia:${row.PackageCode.trim()}`.slice(0, 160);
     const optionTitle = (
       madinahHotel
@@ -868,6 +1281,7 @@ export function buildRahimiaVendorSyncV2(
       makkahHotel,
       madinahHotel,
       stays,
+      upstreamRefs: rowUpstreamRefs,
       trueNetPkr,
     };
 
@@ -876,6 +1290,8 @@ export function buildRahimiaVendorSyncV2(
       flightGroupKey,
       upstreamSource: "rahimia-crm",
       packageMode: "with_flight",
+      isLandOnly: false,
+      citySequence,
       title: `${durationDays} Days Umrah Package (${sectorSummary})`.slice(0, 240),
       durationDays,
       makkahNights,
@@ -889,20 +1305,24 @@ export function buildRahimiaVendorSyncV2(
       outboundFlight: {
         flightNumber: outFlightNo,
         departureDate: depIso,
-        departureTime: formatSecondsToHhMm(depEtdSec),
-        arrivalTime: formatSecondsToHhMm(depEtaSec),
+        departureTime: outDepTime,
+        arrivalTime: outArrTime,
         arrivesNextDay: outArrivesNextDay,
         baggage: normalizeSparseBaggage(row.DepartureBaggage),
         mealIncluded: null,
         isDirect: true,
+        stops: 0,
+        viaAirportCode: null,
+        ...(outboundSegments ? { segments: outboundSegments } : {}),
       },
       returnFlight: {
         flightNumber: retFlightNo,
         departureDate: retIso,
-        departureTime: formatSecondsToHhMm(retEtdSec),
-        arrivalTime: formatSecondsToHhMm(retEtaSec),
+        departureTime: retDepTime,
+        arrivalTime: retArrTime,
         arrivesNextDay: retArrivesNextDay,
         baggage: normalizeSparseBaggage(row.ArrivalBaggage),
+        ...(returnSegments ? { segments: returnSegments } : {}),
       },
       seatsAvailable: Math.min(2000, Math.max(0, Math.round(row.AvailableSeats))),
       makkahHotel,
@@ -913,6 +1333,7 @@ export function buildRahimiaVendorSyncV2(
       includesTransport: true,
       includesZiyarat: false,
       giftedInclusions: [],
+      upstreamRefs: rowUpstreamRefs,
       trueNetPkr,
     };
 
@@ -970,10 +1391,59 @@ export function buildRahimiaVendorSyncV2(
       ? { hotels: [...catalogHotelsByRef.values()] }
       : undefined;
 
-  const payload: AlRamlahVendorSyncPayloadV2 = AlRamlahVendorSyncPayloadV2Schema.parse({
-    schemaVersion: "al-ramlah-vendor-sync/v2",
+  const authHealth: AlRamlahVendorSyncAuthHealthV2_1 = input.authHealth ?? {
+    authenticated: false,
+    authMode: "session_cookie",
+    sessionExpiresAtIso: null,
+    requiresOperatorLogin: false,
+    cooldownActive: false,
+    cooldownUntilIso: null,
+    reason: null,
+  };
+  const discountCanary: AlRamlahVendorSyncDiscountCanaryV2_1 =
+    input.discountCanary ?? {
+      checked: false,
+      checkedAtIso: null,
+      discountGroupId: null,
+      expectedPackageDiscountPkr: 0,
+      observedPackageDiscountPkr: null,
+      expectedTicketDiscountPkr: null,
+      observedTicketDiscountPkr: null,
+      observedRoePkrPerSar: null,
+      drifted: false,
+      note: null,
+    };
+  const pricingModel: AlRamlahVendorSyncPricingModelV2_1 =
+    input.pricingModel ?? {
+      priceBasis: "b2b_net",
+      supportsCommissionDeduction: false,
+      commissionAppliedPkr: 0,
+      portalMarkupDetectedPkr: null,
+      portalMarkupStrippedPkr: null,
+      preDeductedDiscountPkr: discountCanary.observedPackageDiscountPkr ?? null,
+    };
+  const fulfillmentPolicy: AlRamlahVendorSyncFulfillmentPolicyV2_1 =
+    input.fulfillmentPolicy ?? {
+      supplierTier: "direct",
+      seatFulfillmentMode: "held_allotment",
+      holdTtlMinutes: null,
+      bankSettlementReady: true,
+      warnings: [],
+    };
+  const quarantinedItems = quarantinedRows.slice(0, 200).map((r) => ({
+    itemKind: "umrah_package" as const,
+    vendorExternalRef: `rahimia:${r.packageCode.trim()}`.slice(0, 160),
+    reason: boundWarning(r.reason),
+  }));
+
+  const payload: AlRamlahVendorSyncPayloadV2 = AlRamlahVendorSyncPayloadV2_1Schema.parse({
+    schemaVersion: ALRAMLAH_VENDOR_SYNC_SCHEMA_VERSION,
     vendor: "rahimia",
     exportedAtIso: input.exportedAtIso ?? new Date().toISOString(),
+    authHealth,
+    pricingModel,
+    fulfillmentPolicy,
+    discountCanary,
     portalMeta: {
       priceBasis: "b2b_net",
       commissionAppliedPkr: 0,
@@ -982,6 +1452,11 @@ export function buildRahimiaVendorSyncV2(
     packages,
     tickets,
     ...(calculatorCatalog ? { calculatorCatalog } : {}),
+    ...(input.reconciliation ? { reconciliation: input.reconciliation } : {}),
+    ...(input.churnedExternalIds ? { churnedExternalIds: input.churnedExternalIds } : {}),
+    ...(input.failedIds ? { failedIds: input.failedIds } : {}),
+    ...(warnings.length > 0 ? { quarantineWarnings: warnings } : {}),
+    ...(quarantinedItems.length > 0 ? { quarantinedItems } : {}),
   });
 
   return {
@@ -992,6 +1467,8 @@ export function buildRahimiaVendorSyncV2(
     warnings,
   };
 }
+
+export const buildRahimiaVendorSyncV2_1 = buildRahimiaVendorSyncV2;
 
 /**
  * Strict sync URL allowlist: ONLY `https://alramlahtravels.com`, `https://*.alramlahtravels.com`,
@@ -1055,7 +1532,7 @@ export interface PushAlRamlahVendorSyncResult {
   ok: boolean;
   status: number;
   syncUrl: string;
-  schemaVersion: "al-ramlah-vendor-sync/v2";
+  schemaVersion: "al-ramlah-vendor-sync/v2.1";
   vendor: "rahimia";
   packagesSent: number;
   totalHotelOptionsCount: number;

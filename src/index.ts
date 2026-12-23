@@ -163,9 +163,9 @@ export async function main(): Promise<void> {
   server.registerTool(
     "rahimia_export_alramlah",
     {
-      title: "Export Rahimia Inventory to Al Ramlah Vendor Sync v2 JSON",
+      title: "Export Rahimia Inventory to Al Ramlah Vendor Sync v2.1 JSON",
       description:
-        "Exports normalized Rahimia Umrah packages & ticket groups into al-ramlah-vendor-sync/v2 JSON (vendor: rahimia) with GetTotalDiscount canary and R-03..R-10 guards.",
+        "Exports normalized Rahimia Umrah packages & ticket groups into al-ramlah-vendor-sync/v2.1 JSON (vendor: rahimia) with GetTotalDiscount canary and R-03..R-10 guards.",
       inputSchema: shapes.exportAlramlah,
     },
     async (args) => toJsonContent(await core.exportAlramlah(args)),
@@ -176,7 +176,7 @@ export async function main(): Promise<void> {
     {
       title: "Push Rahimia Inventory to Al Ramlah Travels Admin Sync API",
       description:
-        "Exports and POSTs al-ramlah-vendor-sync/v2 JSON (vendor: rahimia) to the strictly allowlisted /api/admin/vendor-sync endpoint.",
+        "Exports and POSTs al-ramlah-vendor-sync/v2.1 JSON (vendor: rahimia) to the strictly allowlisted /api/admin/vendor-sync endpoint.",
       inputSchema: shapes.pushAlramlah,
     },
     async (args) => toJsonContent(await core.pushAlramlah(args)),

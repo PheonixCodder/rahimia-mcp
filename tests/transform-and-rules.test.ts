@@ -215,7 +215,7 @@ describe("R-07, R-08, R-09 inclusions, sparse baggage, grouping & all 12 HotelOi
     });
 
     expect(res.payload.vendor).toBe("rahimia");
-    expect(res.payload.schemaVersion).toBe("al-ramlah-vendor-sync/v2");
+    expect(res.payload.schemaVersion).toBe("al-ramlah-vendor-sync/v2.1");
     expect(res.payload.portalMeta?.priceBasis).toBe("b2b_net");
     expect(res.payload.portalMeta?.commissionAppliedPkr).toBe(0);
     expect(res.filteredInactiveCount).toBe(2);
