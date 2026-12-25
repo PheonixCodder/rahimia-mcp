@@ -8,6 +8,7 @@ import { registerShutdownHandlers } from "../src/index.js";
 import { RahimiaHttpClient } from "../src/site/client.js";
 import {
   DEFAULT_COOLDOWN_DURATION_MS,
+  MAX_REQUESTS_PER_MINUTE,
   RahimiaCooldownError,
   computeRahimiaJitterMs,
   readPersistedLastSlotAtMs,
@@ -324,5 +325,27 @@ describe("Coordinator strict lock, x-rahimia-token auth, exportAlramlah RPC & SI
     expect(exitSpy).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(0);
     expect(existsSync(tokenFile)).toBe(false);
+  });
+
+  it("enforces hard <= 4 req/60s sliding-window cap across consecutive calls", async () => {
+    expect(MAX_REQUESTS_PER_MINUTE).toBe(4);
+    const cooldownFile = join(tmp, "cooldown-rpm.json");
+    let now = 1_700_000_000_000;
+    const pacing = {
+      cooldownFilePath: cooldownFile,
+      nowFn: () => now,
+      randomFn: () => 0,
+      sleepFn: async (ms: number) => {
+        now += ms;
+      },
+    };
+
+    for (let i = 0; i < 4; i += 1) {
+      await waitForRahimiaPacingSlot(pacing);
+      markRahimiaRequestCompleted(() => now, pacing);
+    }
+
+    const wait5 = await waitForRahimiaPacingSlot(pacing);
+    expect(wait5).toBeGreaterThanOrEqual(45_000);
   });
 });

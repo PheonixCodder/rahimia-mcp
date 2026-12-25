@@ -9,6 +9,8 @@ export type RahimiaCooldownStatus = number | "challenge";
 export const DEFAULT_COOLDOWN_DURATION_MS = 60 * 60 * 1000;
 export const STANDARD_PACING_MIN_MS = 4_000;
 export const STANDARD_PACING_MAX_MS = 8_000;
+export const MAX_REQUESTS_PER_MINUTE = 4;
+export const SLIDING_WINDOW_MS = 60_000;
 
 export const CIRCUIT_BREAKER_HTTP_STATUSES = new Set<number>([
   429, 403, 500, 502, 503, 504,
@@ -79,6 +81,7 @@ export interface RahimiaPacerOptions {
   sleepFn?: (ms: number) => Promise<void>;
   randomFn?: () => number;
   nowFn?: () => number;
+  maxRequestsPerMinute?: number;
   enforceDelayInTest?: boolean;
 }
 
@@ -99,6 +102,7 @@ const PACING_PERSIST_DEBOUNCE_MS = 50;
 
 let activeOptions: RahimiaPacerOptions = {};
 let lastCompletedAtMs: number | null = null;
+let recentRequestTimestampsMs: number[] = [];
 let globalFifoQueue: Promise<void> = Promise.resolve();
 const lastPersistedSlotByPath = new Map<string, number>();
 
@@ -110,6 +114,7 @@ export function defaultCooldownFilePath(): string {
 
 const PersistedPacingStateSchema = z.object({
   lastSlotAtMs: z.number().finite(),
+  recentTimestampsMs: z.array(z.number().finite()).max(30).optional(),
   updatedAtIso: z.string().optional(),
 });
 
@@ -155,23 +160,38 @@ export function resolvePacingStatePath(
   return `${cooldownPath}.slot.json`;
 }
 
-export function readPersistedLastSlotAtMs(
+function readPersistedPacingState(
   options?: Pick<RahimiaPacerOptions, "cooldownFilePath" | "pacingStateFilePath">,
-): number | null {
+): { lastSlotAtMs: number | null; recentTimestampsMs: number[] } {
   const target = resolvePacingStatePath(options);
-  if (!existsSync(target)) return null;
+  if (!existsSync(target)) {
+    return { lastSlotAtMs: null, recentTimestampsMs: [] };
+  }
   try {
     const raw = JSON.parse(readFileSync(target, "utf8")) as unknown;
     const parsed = PersistedPacingStateSchema.safeParse(raw);
-    return parsed.success ? parsed.data.lastSlotAtMs : null;
+    if (!parsed.success) {
+      return { lastSlotAtMs: null, recentTimestampsMs: [] };
+    }
+    return {
+      lastSlotAtMs: parsed.data.lastSlotAtMs,
+      recentTimestampsMs: parsed.data.recentTimestampsMs ?? [],
+    };
   } catch {
-    return null;
+    return { lastSlotAtMs: null, recentTimestampsMs: [] };
   }
+}
+
+export function readPersistedLastSlotAtMs(
+  options?: Pick<RahimiaPacerOptions, "cooldownFilePath" | "pacingStateFilePath">,
+): number | null {
+  return readPersistedPacingState(options).lastSlotAtMs;
 }
 
 function persistLastSlotAtMs(
   lastSlotAtMs: number,
   options?: Pick<RahimiaPacerOptions, "cooldownFilePath" | "pacingStateFilePath">,
+  recentMs: readonly number[] = recentRequestTimestampsMs,
 ): void {
   const target = resolvePacingStatePath(options);
   const lastPersistedSlotAtMs = lastPersistedSlotByPath.get(target) ?? 0;
@@ -188,6 +208,7 @@ function persistLastSlotAtMs(
       `${JSON.stringify(
         {
           lastSlotAtMs,
+          recentTimestampsMs: recentMs.slice(-15),
           updatedAtIso: new Date(lastSlotAtMs).toISOString(),
         },
         null,
@@ -371,21 +392,35 @@ export async function waitForRahimiaPacingSlot(
   if (!shouldEnforcePacingDelay(effective)) {
     return 0;
   }
-  const persisted = readPersistedLastSlotAtMs(effective);
+  const persisted = readPersistedPacingState(effective);
   const effectiveLast =
-    lastCompletedAtMs !== null && persisted !== null
-      ? Math.max(lastCompletedAtMs, persisted)
-      : (lastCompletedAtMs ?? persisted);
-  if (effectiveLast === null) {
-    return 0;
-  }
+    lastCompletedAtMs !== null && persisted.lastSlotAtMs !== null
+      ? Math.max(lastCompletedAtMs, persisted.lastSlotAtMs)
+      : (lastCompletedAtMs ?? persisted.lastSlotAtMs);
   const nowFn = effective.nowFn ?? Date.now;
   const randomFn = effective.randomFn ?? Math.random;
   const sleepFn = effective.sleepFn ?? defaultSleep;
+  const maxReqPerMin = effective.maxRequestsPerMinute ?? MAX_REQUESTS_PER_MINUTE;
+  const nowMs = nowFn();
 
-  const targetSpacingMs = computeRahimiaJitterMs(randomFn);
-  const elapsedMs = Math.max(0, nowFn() - effectiveLast);
-  const waitMs = Math.max(0, targetSpacingMs - elapsedMs);
+  const combinedRecent = Array.from(
+    new Set([...recentRequestTimestampsMs, ...persisted.recentTimestampsMs]),
+  )
+    .filter((ts) => Number.isFinite(ts) && nowMs - ts < SLIDING_WINDOW_MS && ts <= nowMs + 1_000)
+    .sort((a, b) => a - b);
+
+  let waitMs = 0;
+  if (effectiveLast !== null) {
+    const targetSpacingMs = computeRahimiaJitterMs(randomFn);
+    const elapsedMs = Math.max(0, nowMs - effectiveLast);
+    waitMs = Math.max(waitMs, targetSpacingMs - elapsedMs);
+  }
+  if (maxReqPerMin > 0 && combinedRecent.length >= maxReqPerMin) {
+    const oldestRelevant = combinedRecent[combinedRecent.length - maxReqPerMin];
+    if (oldestRelevant !== undefined) {
+      waitMs = Math.max(waitMs, oldestRelevant + SLIDING_WINDOW_MS - nowMs + 250);
+    }
+  }
   if (waitMs > 0) {
     await sleepFn(waitMs);
   }
@@ -403,12 +438,17 @@ export function markRahimiaRequestCompleted(
   const nowFn = overrideNowFn ?? effective.nowFn ?? Date.now;
   const completedAt = nowFn();
   lastCompletedAtMs = completedAt;
-  persistLastSlotAtMs(completedAt, effective);
+  recentRequestTimestampsMs = [
+    ...recentRequestTimestampsMs.filter((ts) => completedAt - ts < SLIDING_WINDOW_MS),
+    completedAt,
+  ].slice(-20);
+  persistLastSlotAtMs(completedAt, effective, recentRequestTimestampsMs);
 }
 
 export function resetRahimiaPacerState(): void {
   activeOptions = {};
   lastCompletedAtMs = null;
+  recentRequestTimestampsMs = [];
   globalFifoQueue = Promise.resolve();
   lastPersistedSlotByPath.clear();
 }
